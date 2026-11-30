@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../core/router/app_router.dart';
 import '../core/theme/app_theme.dart';
 import '../providers/app_providers.dart';
+import '../providers/user_places_provider.dart';
 import '../widgets/city_photo.dart';
 import '../widgets/glass.dart';
 import '../widgets/location_selector.dart';
@@ -112,6 +113,13 @@ class ModeSelectionScreen extends ConsumerWidget {
                           context.push(AppRoutes.planner);
                         },
                       ),
+                      const SizedBox(height: 24),
+                      _AddPlaceTile(
+                          count: ref
+                              .watch(userPlacesProvider)
+                              .where((p) => p.cityId == city.id)
+                              .length,
+                          onTap: () => context.push(AppRoutes.addPlace)),
                     ],
                   ),
                 ),
@@ -119,6 +127,63 @@ class ModeSelectionScreen extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Mod kartlarından ayrı duran "Mekan Ekle" girişi.
+class _AddPlaceTile extends StatelessWidget {
+  final int count;
+  final VoidCallback onTap;
+  const _AddPlaceTile({required this.count, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Pressable(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.accentSoft,
+          borderRadius: AppRadius.cardBr,
+          border: Border.all(color: AppColors.accent.withValues(alpha: 0.5)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: AppColors.accent,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(Icons.add_location_alt_rounded,
+                  color: AppColors.onPrimary),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Beğendiğin bir mekanı ekle',
+                      style: t.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary)),
+                  const SizedBox(height: 2),
+                  Text(
+                      count == 0
+                          ? 'Önerin gezi planlarında herkese çıksın'
+                          : 'Bu şehirde $count önerin var',
+                      style: t.bodySmall
+                          ?.copyWith(color: AppColors.textSecondary)),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: AppColors.accent),
+          ],
+        ),
       ),
     );
   }

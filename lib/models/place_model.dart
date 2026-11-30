@@ -1,7 +1,7 @@
 import 'geo_point.dart';
 
 /// Mekan verisinin nereden geldiği (arayüzde dürüstçe gösterilir).
-enum PlaceSource { sample, openStreetMap, google }
+enum PlaceSource { sample, openStreetMap, google, user }
 
 class PlaceModel {
   final String id;

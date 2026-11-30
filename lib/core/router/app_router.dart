@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../providers/app_providers.dart';
+import '../../screens/add_place_screen.dart';
 import '../../screens/map_selection_screen.dart';
 import '../../screens/mode_selection_screen.dart';
 import '../../screens/results_and_plan_screen.dart';
@@ -15,6 +16,7 @@ class AppRoutes {
   static const single = '/single';
   static const planner = '/planner';
   static const results = '/results';
+  static const addPlace = '/add-place';
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -44,6 +46,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
           path: AppRoutes.results,
           builder: (_, __) => const ResultsAndPlanScreen()),
+      GoRoute(
+          path: AppRoutes.addPlace,
+          builder: (_, __) => const AddPlaceScreen()),
     ],
   );
 });

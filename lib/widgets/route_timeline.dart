@@ -256,7 +256,10 @@ class _StopCard extends StatelessWidget {
           const SizedBox(width: 8),
           Column(
             children: [
-              _VibeBadge(score: r.popularityScore, isRating: p.hasRating),
+              _VibeBadge(
+                  score: r.popularityScore,
+                  isRating: p.hasRating,
+                  isUser: p.source == PlaceSource.user),
               const SizedBox(height: 6),
               IconButton(
                 tooltip: 'Yol tarifi',
@@ -314,7 +317,11 @@ class _VibeBadge extends StatelessWidget {
 
   /// false ise skor kullanıcı puanından değil, OSM kaydının doluluğundan gelir.
   final bool isRating;
-  const _VibeBadge({required this.score, required this.isRating});
+
+  /// Kullanıcının eklediği mekanda skor yerine kalp gösterilir.
+  final bool isUser;
+  const _VibeBadge(
+      {required this.score, required this.isRating, this.isUser = false});
 
   @override
   Widget build(BuildContext context) {
@@ -331,7 +338,22 @@ class _VibeBadge extends StatelessWidget {
         ],
       ),
       alignment: Alignment.center,
-      child: Column(
+      child: isUser
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.favorite_rounded,
+                    size: 20, color: AppColors.onPrimary),
+                Text('Kullanıcı\nÖnerisi',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 7.5,
+                        height: 1.05,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.onPrimary)),
+              ],
+            )
+          : Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text('%${score.round()}',

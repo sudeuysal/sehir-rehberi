@@ -232,16 +232,20 @@ class _SourceChip extends StatelessWidget {
       PlaceSource.openStreetMap => 'OpenStreetMap',
       PlaceSource.google => 'Google',
       PlaceSource.sample => 'Örnek veri',
+      PlaceSource.user => 'Kullanıcı Önerisi',
     };
+    final isUser = source == PlaceSource.user;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.border),
+        color: isUser ? AppColors.accentSoft : null,
+        border: Border.all(color: isUser ? AppColors.accent : AppColors.border),
       ),
-      child: Text(label,
+      child: Text(isUser ? '♥ $label' : label,
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: AppColors.textMuted, fontWeight: FontWeight.w600)),
+              color: isUser ? AppColors.accent : AppColors.textMuted,
+              fontWeight: isUser ? FontWeight.w800 : FontWeight.w600)),
     );
   }
 }

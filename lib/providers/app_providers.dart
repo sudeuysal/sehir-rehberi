@@ -12,6 +12,7 @@ import '../models/place_model.dart';
 import '../models/route_step_model.dart';
 import '../services/location_service.dart';
 import '../services/route_planner.dart';
+import 'user_places_provider.dart';
 
 // -----------------------------------------------------------------------------
 // Altyapı
@@ -213,12 +214,14 @@ final rankedPlacesProvider = FutureProvider<List<RankedPlace>>((ref) async {
   final query = ref.watch(resultsQueryProvider);
   final refPoint = ref.watch(locationReferenceProvider.select((s) => s.point));
   if (city == null || query == null) return const [];
+  final userPlaces = UserPlacesNotifier.matching(
+      ref.watch(userPlacesProvider), city.id, query.selections);
   final places = await ref
       .watch(placeRepositoryProvider)
       .searchPlaces(city: city, selections: query.selections);
   return ref
       .watch(locationServiceProvider)
-      .rank(places, refPoint ?? city.center);
+      .rank([...userPlaces, ...places], refPoint ?? city.center);
 });
 
 final sortedPlacesProvider = Provider<AsyncValue<List<RankedPlace>>>((ref) {
