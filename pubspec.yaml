@@ -1,0 +1,32 @@
+name: sehir_rehberi
+description: "Şehir rehberi ve akıllı rota / mekan keşif uygulaması."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  flutter_riverpod: ^2.6.1
+  go_router: ^14.6.2
+  geolocator: ^13.0.2
+  url_launcher: ^6.3.1
+  cached_network_image: ^3.4.1
+  shimmer: ^3.0.0
+  google_fonts: ^6.2.1
+  http: ^1.2.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    # 81 ilin OpenStreetMap mekan verisi (tool/fetch_osm_snapshot.dart üretir).
+    - assets/osm/
