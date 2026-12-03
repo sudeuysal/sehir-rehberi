@@ -175,7 +175,7 @@ class _AddPlaceTile extends StatelessWidget {
                   Text(
                       count == 0
                           ? 'Önerin gezi planlarında herkese çıksın'
-                          : 'Bu şehirde $count önerin var',
+                          : 'Bu şehirde $count kullanıcı önerisi var',
                       style: t.bodySmall
                           ?.copyWith(color: AppColors.textSecondary)),
                 ],

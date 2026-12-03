@@ -8,6 +8,7 @@ import '../data/repositories/osm_place_repository.dart';
 import '../data/turkey_cities.dart';
 import '../models/city_model.dart';
 import '../providers/app_providers.dart';
+import '../providers/user_places_provider.dart';
 import '../widgets/city_photo.dart';
 import '../widgets/glass.dart';
 import '../widgets/pressable.dart';
@@ -80,6 +81,9 @@ class MapSelectionScreen extends ConsumerWidget {
                       // hazırlansın.
                       final repo = ref.read(placeRepositoryProvider);
                       if (repo is OsmPlaceRepository) repo.prefetch(picked);
+                      ref
+                          .read(communityProvider.notifier)
+                          .loadCity(picked.id, force: true);
                       ref.read(tripSelectionProvider.notifier).clear();
                       context.push(AppRoutes.mode);
                     },

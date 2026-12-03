@@ -6,6 +6,7 @@ import '../core/theme/app_theme.dart';
 import '../models/category_model.dart';
 import '../models/geo_point.dart';
 import '../providers/app_providers.dart';
+import '../data/api_client.dart';
 import '../providers/user_places_provider.dart';
 import '../widgets/glass.dart';
 
@@ -29,6 +30,11 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
   void initState() {
     super.initState();
     _author.text = ref.read(nicknameProvider);
+    final city = ref.read(selectedCityProvider);
+    if (city != null) {
+      Future.microtask(
+          () => ref.read(communityProvider.notifier).loadCity(city.id));
+    }
     // Kayıtlı takma ad sonradan yüklenirse alanı doldur.
     ref.listenManual(nicknameProvider, (_, next) {
       if (_author.text.isEmpty && next.isNotEmpty) {
@@ -96,19 +102,28 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
     final point = _selectedPoint();
     if (city == null || point == null || _missing != null) return;
     setState(() => _saving = true);
-    await ref.read(nicknameProvider.notifier).set(_author.text);
-    await ref.read(userPlacesProvider.notifier).add(
-          authorName: _author.text,
-          cityId: city.id,
-          name: _name.text,
-          categoryId: _categoryId!,
-          subCategoryIds: _subIds.toList(),
-          location: point,
-          address: _address.text.trim().isEmpty
-              ? '${city.name} merkez'
-              : _address.text,
-          note: _note.text,
-        );
+    try {
+      await ref.read(communityProvider.notifier).add(
+            authorName: _author.text,
+            cityId: city.id,
+            name: _name.text,
+            categoryId: _categoryId!,
+            subCategoryIds: _subIds.toList(),
+            location: point,
+            address: _address.text.trim().isEmpty
+                ? '${city.name} merkez'
+                : _address.text,
+            note: _note.text,
+          );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(e.status == 409
+              ? '“${_author.text.trim()}” adı başkasına ait, başka bir takma ad dene.'
+              : e.message)));
+      return;
+    }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(
@@ -125,9 +140,13 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
     final t = Theme.of(context).textTheme;
     final city = ref.watch(selectedCityProvider);
     final categories = ref.watch(categoriesProvider).valueOrNull ?? const [];
+    final me = ref.watch(nicknameProvider);
     final myPlaces = ref
         .watch(userPlacesProvider)
-        .where((p) => p.cityId == city?.id)
+        .where((p) =>
+            p.cityId == city?.id &&
+            me.isNotEmpty &&
+            p.authorName?.toLowerCase() == me.toLowerCase())
         .toList();
     if (city == null) return const SizedBox.shrink();
 
@@ -331,7 +350,7 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
                           icon: Icon(Icons.delete_outline_rounded,
                               color: AppColors.textSecondary),
                           onPressed: () => ref
-                              .read(userPlacesProvider.notifier)
+                              .read(communityProvider.notifier)
                               .remove(p.id),
                         ),
                       ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme/app_theme.dart';
+import '../data/api_client.dart';
 import '../models/place_model.dart';
 import '../providers/user_places_provider.dart';
 
@@ -17,6 +18,28 @@ class UserSuggestionPanel extends ConsumerWidget {
     final author = place.authorName ?? 'Anonim';
     final trust = ref.watch(authorTrustProvider(place.authorName));
     final votes = ref.watch(votesProvider)[place.id] ?? const PlaceVotes();
+    final me = ref.watch(nicknameProvider);
+    final isMine = me.isNotEmpty && author.toLowerCase() == me.toLowerCase();
+
+    Future<void> vote(int value) async {
+      try {
+        // Hesabı yoksa önce takma ad al (oylar kişi başı tek olsun diye).
+        if (ref.read(accountProvider).token == null) {
+          final nick = await _askNickname(context);
+          if (nick == null) return;
+          await ref.read(accountProvider.notifier).ensure(nick);
+        }
+        await ref.read(communityProvider.notifier).vote(place.id, value);
+      } on ApiException catch (e) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+              content: Text(e.status == 409
+                  ? 'Bu takma ad alınmış, başka bir ad dene.'
+                  : e.message)));
+      }
+    }
 
     final trustColor = switch (trust.label) {
       'Çok Güvenilir' => AppColors.success,
@@ -78,30 +101,34 @@ class UserSuggestionPanel extends ConsumerWidget {
             ),
           ]),
           const SizedBox(height: 10),
-          Text('Buraya gittin mi? Oyun önereni güvenilir yapar.',
-              style: t.labelSmall?.copyWith(color: AppColors.textSecondary)),
-          const SizedBox(height: 6),
-          Row(children: [
-            Expanded(
-              child: _VoteButton(
-                icon: Icons.thumb_up_alt_rounded,
-                label: 'Beğendim (${votes.up})',
-                selected: votes.mine == 1,
-                onTap: () =>
-                    ref.read(votesProvider.notifier).vote(place.id, 1),
+          if (isMine)
+            Text(
+                'Bu senin önerin • ${votes.up} beğeni, ${votes.down} beğenmeme',
+                style: t.labelSmall?.copyWith(color: AppColors.textSecondary))
+          else ...[
+            Text('Buraya gittin mi? Oyun önereni güvenilir yapar.',
+                style: t.labelSmall?.copyWith(color: AppColors.textSecondary)),
+            const SizedBox(height: 6),
+            Row(children: [
+              Expanded(
+                child: _VoteButton(
+                  icon: Icons.thumb_up_alt_rounded,
+                  label: 'Beğendim (${votes.up})',
+                  selected: votes.mine == 1,
+                  onTap: () => vote(1),
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _VoteButton(
-                icon: Icons.thumb_down_alt_rounded,
-                label: 'Beğenmedim (${votes.down})',
-                selected: votes.mine == -1,
-                onTap: () =>
-                    ref.read(votesProvider.notifier).vote(place.id, -1),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _VoteButton(
+                  icon: Icons.thumb_down_alt_rounded,
+                  label: 'Beğenmedim (${votes.down})',
+                  selected: votes.mine == -1,
+                  onTap: () => vote(-1),
+                ),
               ),
-            ),
-          ]),
+            ]),
+          ],
         ],
       ),
     );
@@ -138,8 +165,10 @@ class _VoteButton extends StatelessWidget {
               Flexible(
                 child: Text(label,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: fg, fontWeight: FontWeight.w700)),
+                    style: Theme.of(context)
+                        .textTheme
+                        .labelMedium
+                        ?.copyWith(color: fg, fontWeight: FontWeight.w700)),
               ),
             ],
           ),
@@ -147,4 +176,41 @@ class _VoteButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Oy vermeden önce bir kerelik takma ad sorar.
+Future<String?> _askNickname(BuildContext context) {
+  final c = TextEditingController();
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Takma adın ne?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Her kişi bir mekana bir kez oy verebilsin diye '
+              'bir takma ad alıyoruz.'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: c,
+            autofocus: true,
+            maxLength: 24,
+            decoration: const InputDecoration(hintText: 'örn. GezginSude'),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Vazgeç')),
+        FilledButton(
+            onPressed: () {
+              final v = c.text.trim();
+              if (v.length >= 2) Navigator.pop(ctx, v);
+            },
+            child: const Text('Devam')),
+      ],
+    ),
+  );
 }

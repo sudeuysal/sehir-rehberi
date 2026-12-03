@@ -214,17 +214,22 @@ final rankedPlacesProvider = FutureProvider<List<RankedPlace>>((ref) async {
   final query = ref.watch(resultsQueryProvider);
   final refPoint = ref.watch(locationReferenceProvider.select((s) => s.point));
   if (city == null || query == null) return const [];
-  // Kullanıcı önerileri, önerenin güven skoruna göre sıralanır.
-  final allUser = ref.watch(userPlacesProvider);
-  final votes = ref.watch(votesProvider);
-  final userPlaces = UserPlacesNotifier.matching(
-          allUser, city.id, query.selections)
-      .map((p) => p.copyWith(
-          infoScore: AuthorTrust.of(p.authorName, allUser, votes).score))
-      .toList();
-  final places = await ref
+  // OSM mekanları ve backend'deki kullanıcı önerileri birlikte yüklenir.
+  final osmFuture = ref
       .watch(placeRepositoryProvider)
       .searchPlaces(city: city, selections: query.selections);
+  await ref.read(communityProvider.notifier).loadCity(city.id);
+  // Kullanıcı önerileri, önerenin güven skoruna göre sıralanır.
+  final community = ref.watch(communityProvider);
+  final userPlaces = CommunityNotifier.matching(
+          community.places, city.id, query.selections)
+      .map((p) => p.copyWith(
+          infoScore: (community.trust[p.authorName] ??
+                  AuthorTrust.of(p.authorName, community.places,
+                      community.votes))
+              .score))
+      .toList();
+  final places = await osmFuture;
   return ref
       .watch(locationServiceProvider)
       .rank([...userPlaces, ...places], refPoint ?? city.center);
