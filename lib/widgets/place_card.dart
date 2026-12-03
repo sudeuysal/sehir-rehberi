@@ -6,6 +6,7 @@ import '../core/theme/app_theme.dart';
 import '../data/mock_database.dart';
 import '../models/place_model.dart';
 import 'app_network_image.dart';
+import 'user_suggestion_panel.dart';
 
 String formatKm(double km) =>
     km < 1 ? '${(km * 1000).round()} m' : '${km.toStringAsFixed(1)} km';
@@ -187,6 +188,10 @@ class PlaceCard extends StatelessWidget {
                             ?.copyWith(color: AppColors.textSecondary)),
                   ])),
                 ),
+                if (p.source == PlaceSource.user) ...[
+                  const SizedBox(height: 12),
+                  UserSuggestionPanel(place: p),
+                ],
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,

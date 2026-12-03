@@ -214,8 +214,14 @@ final rankedPlacesProvider = FutureProvider<List<RankedPlace>>((ref) async {
   final query = ref.watch(resultsQueryProvider);
   final refPoint = ref.watch(locationReferenceProvider.select((s) => s.point));
   if (city == null || query == null) return const [];
+  // Kullanıcı önerileri, önerenin güven skoruna göre sıralanır.
+  final allUser = ref.watch(userPlacesProvider);
+  final votes = ref.watch(votesProvider);
   final userPlaces = UserPlacesNotifier.matching(
-      ref.watch(userPlacesProvider), city.id, query.selections);
+          allUser, city.id, query.selections)
+      .map((p) => p.copyWith(
+          infoScore: AuthorTrust.of(p.authorName, allUser, votes).score))
+      .toList();
   final places = await ref
       .watch(placeRepositoryProvider)
       .searchPlaces(city: city, selections: query.selections);

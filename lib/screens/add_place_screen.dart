@@ -23,6 +23,19 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
   final _name = TextEditingController();
   final _address = TextEditingController();
   final _note = TextEditingController();
+  final _author = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _author.text = ref.read(nicknameProvider);
+    // Kayıtlı takma ad sonradan yüklenirse alanı doldur.
+    ref.listenManual(nicknameProvider, (_, next) {
+      if (_author.text.isEmpty && next.isNotEmpty) {
+        setState(() => _author.text = next);
+      }
+    });
+  }
 
   String? _categoryId;
   final Set<String> _subIds = {};
@@ -38,6 +51,7 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
     _name.dispose();
     _address.dispose();
     _note.dispose();
+    _author.dispose();
     super.dispose();
   }
 
@@ -70,6 +84,7 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
   }
 
   String? get _missing {
+    if (_author.text.trim().length < 2) return 'Takma adını yaz';
     if (_name.text.trim().length < 2) return 'Mekanın adını yaz';
     if (_categoryId == null) return 'Bir kategori seç';
     if (_selectedPoint() == null) return 'Mekanın nerede olduğunu seç';
@@ -81,7 +96,9 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
     final point = _selectedPoint();
     if (city == null || point == null || _missing != null) return;
     setState(() => _saving = true);
+    await ref.read(nicknameProvider.notifier).set(_author.text);
     await ref.read(userPlacesProvider.notifier).add(
+          authorName: _author.text,
           cityId: city.id,
           name: _name.text,
           categoryId: _categoryId!,
@@ -144,6 +161,20 @@ class _AddPlaceScreenState extends ConsumerState<AddPlaceScreen> {
                     style: t.bodyLarge
                         ?.copyWith(color: AppColors.textSecondary)),
                 const SizedBox(height: 24),
+                _Label('Senin adın (önerilerde görünür)'),
+                TextField(
+                  controller: _author,
+                  onChanged: (_) => setState(() {}),
+                  maxLength: 24,
+                  decoration: InputDecoration(
+                    hintText: 'Takma ad, örn. GezginSude',
+                    prefixIcon: const Icon(Icons.person_rounded),
+                    helperText: _author.text.trim().length >= 2
+                        ? 'Oy aldıkça güven puanın yükselecek'
+                        : null,
+                  ),
+                ),
+                const SizedBox(height: 12),
                 _Label('Mekanın adı'),
                 TextField(
                   controller: _name,

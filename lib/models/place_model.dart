@@ -27,6 +27,9 @@ class PlaceModel {
   final String? openingHours;
   final PlaceSource source;
 
+  /// Kullanıcı önerisinde mekanı öneren kişinin takma adı.
+  final String? authorName;
+
   const PlaceModel({
     required this.id,
     required this.cityId,
@@ -43,6 +46,7 @@ class PlaceModel {
     this.infoScore = 0,
     this.openingHours,
     this.source = PlaceSource.sample,
+    this.authorName,
   });
 
   bool get hasRating => rating != null && reviewCount != null;
@@ -50,7 +54,8 @@ class PlaceModel {
   String? get priceLabel =>
       priceLevel == null ? null : '₺' * priceLevel!.clamp(1, 4);
 
-  PlaceModel copyWith({String? categoryId, List<String>? subCategoryIds}) =>
+  PlaceModel copyWith(
+          {String? categoryId, List<String>? subCategoryIds, int? infoScore}) =>
       PlaceModel(
         id: id,
         cityId: cityId,
@@ -64,9 +69,10 @@ class PlaceModel {
         address: address,
         location: location,
         imageUrl: imageUrl,
-        infoScore: infoScore,
+        infoScore: infoScore ?? this.infoScore,
         openingHours: openingHours,
         source: source,
+        authorName: authorName,
       );
 }
 

@@ -50,6 +50,7 @@ class UserPlacesNotifier extends StateNotifier<List<PlaceModel>> {
     required GeoPoint location,
     required String address,
     required String note,
+    required String authorName,
   }) async {
     final place = PlaceModel(
       id: 'user_${DateTime.now().microsecondsSinceEpoch}',
@@ -64,6 +65,7 @@ class UserPlacesNotifier extends StateNotifier<List<PlaceModel>> {
       location: location,
       infoScore: recommendedScore,
       source: PlaceSource.user,
+      authorName: authorName.trim(),
     );
     state = [place, ...state];
     await _save();
@@ -97,6 +99,7 @@ class UserPlacesNotifier extends StateNotifier<List<PlaceModel>> {
         'address': p.address,
         'lat': p.location.lat,
         'lng': p.location.lng,
+        'author': p.authorName,
       };
 
   static PlaceModel _fromJson(Map<String, dynamic> j) => PlaceModel(
@@ -111,9 +114,137 @@ class UserPlacesNotifier extends StateNotifier<List<PlaceModel>> {
             (j['lat'] as num).toDouble(), (j['lng'] as num).toDouble()),
         infoScore: recommendedScore,
         source: PlaceSource.user,
+        authorName: (j['author'] as String?) ?? 'Anonim',
       );
 }
 
 final userPlacesProvider =
     StateNotifierProvider<UserPlacesNotifier, List<PlaceModel>>(
         (ref) => UserPlacesNotifier());
+
+// -----------------------------------------------------------------------------
+// Öneren kişinin takma adı
+// -----------------------------------------------------------------------------
+class NicknameNotifier extends StateNotifier<String> {
+  NicknameNotifier() : super('') {
+    SharedPreferences.getInstance().then((p) {
+      final v = p.getString(_key);
+      if (v != null && state.isEmpty) state = v;
+    }).catchError((_) {});
+  }
+
+  static const _key = 'nickname_v1';
+
+  Future<void> set(String name) async {
+    state = name.trim();
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_key, state);
+  }
+}
+
+final nicknameProvider =
+    StateNotifierProvider<NicknameNotifier, String>((ref) => NicknameNotifier());
+
+// -----------------------------------------------------------------------------
+// Oylar: mekana gidenler "beğendim / beğenmedim" der, öneren güven kazanır.
+// -----------------------------------------------------------------------------
+class PlaceVotes {
+  final int up;
+  final int down;
+
+  /// Bu cihazın verdiği oy: 1, -1 ya da 0 (oy vermedi).
+  final int mine;
+  const PlaceVotes({this.up = 0, this.down = 0, this.mine = 0});
+
+  int get total => up + down;
+}
+
+/// Şimdilik oylar bu cihazda tutulur; backend gelince sunucudaki toplam
+/// oylar buraya yüklenecek (her kullanıcı her mekana bir kez oy verebilir).
+class VotesNotifier extends StateNotifier<Map<String, PlaceVotes>> {
+  VotesNotifier() : super(const {}) {
+    _load();
+  }
+
+  static const _key = 'place_votes_v1';
+
+  Future<void> _load() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final raw = p.getString(_key);
+      if (raw == null) return;
+      final m = jsonDecode(raw) as Map<String, dynamic>;
+      state = {
+        for (final e in m.entries)
+          e.key: PlaceVotes(
+            up: (e.value['up'] as num).toInt(),
+            down: (e.value['down'] as num).toInt(),
+            mine: (e.value['mine'] as num).toInt(),
+          ),
+        ...state,
+      };
+    } catch (_) {}
+  }
+
+  /// [value]: 1 beğendim, -1 beğenmedim. Aynı oya tekrar basmak oyu geri alır.
+  Future<void> vote(String placeId, int value) async {
+    final v = state[placeId] ?? const PlaceVotes();
+    var up = v.up, down = v.down;
+    if (v.mine == 1) up--;
+    if (v.mine == -1) down--;
+    final mine = v.mine == value ? 0 : value;
+    if (mine == 1) up++;
+    if (mine == -1) down++;
+    state = {...state, placeId: PlaceVotes(up: up, down: down, mine: mine)};
+    final p = await SharedPreferences.getInstance();
+    await p.setString(
+        _key,
+        jsonEncode({
+          for (final e in state.entries)
+            e.key: {'up': e.value.up, 'down': e.value.down, 'mine': e.value.mine}
+        }));
+  }
+}
+
+final votesProvider =
+    StateNotifierProvider<VotesNotifier, Map<String, PlaceVotes>>(
+        (ref) => VotesNotifier());
+
+/// Bir önericinin güvenilirliği: önerdiği tüm mekanlara gelen oylardan.
+class AuthorTrust {
+  final int up;
+  final int down;
+  const AuthorTrust(this.up, this.down);
+
+  int get total => up + down;
+
+  /// 0-100. Az oyda uç değerlere kaçmasın diye 2 olumlu + 1 olumsuz
+  /// "varsayılan oy" eklenir (yeni önerici ~%67'den başlar).
+  int get percent => ((up + 2) / (total + 3) * 100).round();
+
+  String get label {
+    if (total < 3) return 'Yeni Önerici';
+    if (percent >= 85) return 'Çok Güvenilir';
+    if (percent >= 65) return 'Güvenilir';
+    return 'Az Güvenilir';
+  }
+
+  /// Sıralamada kullanılacak skor (50-100).
+  int get score => 50 + percent ~/ 2;
+
+  static AuthorTrust of(
+      String? author, List<PlaceModel> places, Map<String, PlaceVotes> votes) {
+    var up = 0, down = 0;
+    for (final p in places) {
+      if (p.authorName == null || p.authorName != author) continue;
+      final v = votes[p.id];
+      if (v == null) continue;
+      up += v.up;
+      down += v.down;
+    }
+    return AuthorTrust(up, down);
+  }
+}
+
+final authorTrustProvider = Provider.family<AuthorTrust, String?>((ref, a) =>
+    AuthorTrust.of(a, ref.watch(userPlacesProvider), ref.watch(votesProvider)));

@@ -40,4 +40,40 @@ void main() {
     ]).map((p) => p.id);
     expect(ids, ['genel_tatli']);
   });
+
+  test('öneren güveni oylarla artar, yeni önerici etiketiyle başlar', () {
+    final places = [
+      _p('a', 'duzce', 'tatli', []).copyWithAuthor('Sude'),
+      _p('b', 'duzce', 'yemek', []).copyWithAuthor('Sude'),
+      _p('c', 'duzce', 'yemek', []).copyWithAuthor('Ali'),
+    ];
+    expect(AuthorTrust.of('Sude', places, const {}).label, 'Yeni Önerici');
+
+    final votes = {
+      'a': const PlaceVotes(up: 6, down: 0),
+      'b': const PlaceVotes(up: 4, down: 1),
+      'c': const PlaceVotes(up: 0, down: 4),
+    };
+    final sude = AuthorTrust.of('Sude', places, votes);
+    final ali = AuthorTrust.of('Ali', places, votes);
+    expect(sude.total, 11);
+    expect(sude.label, 'Çok Güvenilir');
+    expect(ali.label, 'Az Güvenilir');
+    expect(sude.score, greaterThan(ali.score));
+  });
+}
+
+extension on PlaceModel {
+  PlaceModel copyWithAuthor(String a) => PlaceModel(
+        id: id,
+        cityId: cityId,
+        name: name,
+        categoryId: categoryId,
+        subCategoryIds: subCategoryIds,
+        whyHere: whyHere,
+        address: address,
+        location: location,
+        source: source,
+        authorName: a,
+      );
 }
