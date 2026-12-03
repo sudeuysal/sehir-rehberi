@@ -1,0 +1,11 @@
+# Render Blueprint: backend/ klasöründeki API'yi ücretsiz web servisi olarak kurar.
+services:
+  - type: web
+    name: sehir-rehberi-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    autoDeploy: true
